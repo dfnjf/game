@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0c0f" />
+  <title>荒核 RUSTCORE：零号禁区 · 独立战术版</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230b0d10'/%3E%3Cpath d='M12 14h26l12 12v10H26v14H12z' fill='%23ff5a1f'/%3E%3Crect x='30' y='40' width='20' height='10' fill='%23f5b81e'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- 客户端顶栏 -->
+    <header class="client-bar">
+      <div class="cb-left">
+        <div class="cb-brand">
+          <span class="cb-mark"></span>
+          <strong>RUSTCORE</strong>
+          <span class="cb-sub">零号禁区 · 独立战术版</span>
+        </div>
+      </div>
+      <div class="cb-right">
+        <span class="cb-status" id="cb-status"><i></i>主菜单待命</span>
+        <button type="button" class="cb-btn cb-pause" id="btn-pause-top" hidden>暂停 P</button>
+        <button type="button" class="cb-btn cb-shop" id="btn-shop-top" title="打开废料黑市 (B)" hidden><span class="lbl-full">黑市 B</span><span class="lbl-short">黑市</span></button>
+        <button type="button" class="cb-btn" id="btn-help" title="操作与模式说明 (H)"><span class="lbl-full">键位 / 帮助 H</span><span class="lbl-short">帮助</span></button>
+        <button type="button" class="cb-btn" id="btn-mute">音效：开</button>
+        <button type="button" class="cb-btn" id="btn-fs">全屏</button>
+      </div>
+    </header>
+
+    <!-- 主游戏视口 -->
+    <main class="viewport" id="viewport">
+      <canvas id="game-canvas" aria-label="零号禁区游戏画面"></canvas>
+
+      <!-- 游戏内 HUD -->
+      <div class="hud-layer" id="hud-layer" hidden>
+        <div class="hud-tl">
+          <div class="hud-op-row">
+            <div class="hud-avatar" id="hud-avatar"></div>
+            <div class="hud-op-meta">
+              <b id="hud-opname">渡鸦 <span class="hud-code">R-07</span></b>
+              <span class="hud-lv" id="hud-lv">LV.1</span>
+            </div>
+          </div>
+          <div class="hbar hp"><i id="hp-fill"></i><span id="hp-text">100 / 100</span></div>
+          <div class="hbar sh"><i id="sh-fill"></i></div>
+          <div class="hbar xp"><i id="xp-fill"></i></div>
+        </div>
+
+        <div class="hud-tr">
+          <div class="hud-tr-stats">
+            <div class="wave-line" id="hud-wave-line">威胁波次 <b id="hud-wave">01</b></div>
+            <div class="wave-sub" id="hud-event-sub"></div>
+            <div class="stat-line">击杀 <b id="hud-kills">0</b><span class="sep">·</span>存活 <b id="hud-time">00:00</b></div>
+            <button type="button" class="stat-line amber scrap-btn" id="btn-scrap-open" title="点击打开废料黑市 (B)">废料 <b id="hud-scrap">0</b> <small>黑市 B</small></button>
+          </div>
+          <div class="minimap-wrap">
+            <canvas id="minimap" width="180" height="138" aria-label="战术小地图"></canvas>
+            <span class="mm-label">TAC-MAP // 07</span>
+          </div>
+        </div>
+
+        <!-- 撤离模式目标栏 -->
+        <div class="hud-extract" id="hud-extract" hidden>
+          <div class="frag-row">
+            <span class="frag" id="frag-1">源核 1</span>
+            <span class="frag" id="frag-2">源核 2</span>
+            <span class="frag" id="frag-3">源核 3</span>
+          </div>
+          <p class="obj-text" id="obj-text">寻找并激活源核信标</p>
+        </div>
+
+        <!-- Boss 血条 -->
+        <div class="hud-boss" id="hud-boss" hidden>
+          <span>「牧羊人」重型战争机甲</span>
+          <div class="hbar boss"><i id="boss-fill"></i></div>
+        </div>
+
+        <!-- 目标引导读条（夺取信标 / 撤离倒计时） -->
+        <div class="hud-progress" id="hud-progress" hidden>
+          <div class="prog-top"><span id="prog-label">正在夺取源核…</span><b id="prog-pct">0%</b></div>
+          <div class="hbar prog"><i id="prog-fill"></i></div>
+          <small id="prog-sub">停留在信标范围内以继续</small>
+        </div>
+
+        <!-- 底部武器与技能栏 -->
+        <div class="hud-bc" id="hud-bottom">
+          <div class="sk-chip" id="chip-dash"><kbd>CTRL</kbd><span>冲刺</span><i class="cd-bar" id="dash-cd"></i></div>
+          <div class="sk-chip" id="chip-nade"><kbd>Q</kbd><span id="nade-label">脉冲雷</span><i class="cd-bar" id="nade-cd"></i></div>
+          <div class="sk-chip ult-chip" id="chip-ult" title="充能满后按 E 释放源核超载"><kbd>E</kbd><span id="ult-label">超载</span><i class="cd-bar" id="ult-fill"></i></div>
+          <div class="sk-chip weap">
+            <b id="hud-wname">脉冲步枪</b>
+            <span class="ammo-num" id="ammo-text">32/32</span>
+            <kbd class="reload-k">R 换弹</kbd>
+            <i class="cd-bar reload-bar" id="reload-fill"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- 触屏控件 -->
+      <div class="touch-ui" id="touch-ui" hidden>
+        <div class="joy-base" id="joy-base"><div class="joy-knob" id="joy-knob"></div></div>
+        <div class="touch-btns">
+          <button type="button" class="tbtn ult" id="tbtn-ult">超载</button>
+          <button type="button" class="tbtn" id="tbtn-nade">脉冲雷</button>
+          <button type="button" class="tbtn primary" id="tbtn-dash">冲刺</button>
+        </div>
+      </div>
+
+      <!-- ================= 主菜单大厅 ================= -->
+      <section class="overlay menu-overlay" id="screen-menu">
+        <div class="menu-shell">
+          <div class="menu-left">
+            <div class="m-kicker">SECTOR-07 // TACTICAL SURVIVAL SHOOTER</div>
+            <h1 class="m-title"><span class="m-en">RUSTCORE</span>零号禁区</h1>
+            <p class="m-slogan">在锈潮吞没一切之前，带走源核，活着回来。</p>
+
+            <div class="cfg-block">
+              <h3 class="cfg-title">01 · 选择行动模式</h3>
+              <div class="mode-cards" id="mode-options">
+                <button type="button" class="mode-card active" data-mode="endless">
+                  <b>无尽突围</b>
+                  <small>ENDLESS SURVIVAL</small>
+                  <p>在无尽增强的怪潮中生存，挑战最长存活与击杀纪录，定期迎战「牧羊人」机甲。</p>
+                </button>
+                <button type="button" class="mode-card" data-mode="extract">
+                  <b>撤离行动</b>
+                  <small>EXTRACTION MISSION</small>
+                  <p>深入禁区夺取 3 座源核信标，随后前往撤离区坚守运输机读条，成功撤离即通关。</p>
+                </button>
+              </div>
+            </div>
+
+            <div class="deploy-row">
+              <div class="diff-group" role="radiogroup" aria-label="难度选择">
+                <button type="button" class="diff-btn active" data-diff="normal" role="radio" aria-checked="true">标准协议</button>
+                <button type="button" class="diff-btn" data-diff="hard" role="radio" aria-checked="false">狂热锈潮</button>
+              </div>
+              <button type="button" class="deploy-btn" id="btn-deploy">点火出击 · 开始行动</button>
+            </div>
+
+            <div class="career-box" id="career-stats"></div>
+          </div>
+
+          <div class="menu-right">
+            <div class="cfg-block">
+              <h3 class="cfg-title">02 · 选择干员 <span id="op-passive-label" class="cfg-hint"></span></h3>
+              <div class="op-cards" id="operator-options"></div>
+              <p class="passive-desc" id="op-passive-text"></p>
+            </div>
+
+            <div class="cfg-block">
+              <h3 class="cfg-title">03 · 选择初始主武器</h3>
+              <div class="wep-cards" id="weapon-options"></div>
+              <p class="passive-desc" id="wep-desc-text"></p>
+            </div>
+
+            <div class="key-bar">
+              <span><kbd>WASD</kbd>移动</span>
+              <span><kbd>鼠标</kbd>瞄准射击</span>
+              <span><kbd>CTRL</kbd>冲刺</span>
+              <span><kbd>Q</kbd>脉冲雷</span>
+              <span><kbd>E</kbd>超载</span>
+              <span><kbd>B</kbd>黑市</span>
+              <span><kbd>P</kbd>暂停</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 暂停 ================= -->
+      <section class="overlay center-overlay" id="screen-pause" hidden>
+        <div class="panel-card">
+          <div class="p-tag">LINK STANDBY</div>
+          <h2>行动已挂起</h2>
+          <div class="mini-stats" id="pause-stats"></div>
+          <div class="mods-summary" id="pause-mods"></div>
+          <div class="stack-btns">
+            <button type="button" class="big-btn primary" id="btn-resume">继续行动 (P)</button>
+            <button type="button" class="big-btn" id="btn-restart">重新部署本局</button>
+            <button type="button" class="big-btn danger-ghost" id="btn-to-menu">撤回主菜单（本局作废）</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 升级三选一 ================= -->
+      <section class="overlay center-overlay" id="screen-levelup" hidden>
+        <div class="panel-card wide-card">
+          <div class="p-tag holo">MOD SYNTHESIS</div>
+          <h2>等级提升 · 选择战术模组</h2>
+          <p class="p-sub">点击卡牌，或按键盘数字键 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 快速装配</p>
+          <div class="lv-grid" id="levelup-list"></div>
+        </div>
+      </section>
+
+      <!-- ================= 废料黑市 ================= -->
+      <section class="overlay center-overlay" id="screen-shop" hidden>
+        <div class="panel-card wide-card shop-card">
+          <div class="p-tag amber-tag">BLACK MARKET // 战地改装黑市</div>
+          <h2>废料黑市 · 即时改装</h2>
+          <p class="p-sub">可用废料 <b class="shop-scrap" id="shop-scrap">0</b> · 花费废料强化火力、扩充模组或呼叫空投补给</p>
+          <div class="shop-grid" id="shop-list"></div>
+          <div class="row-btns">
+            <button type="button" class="big-btn primary" id="btn-close-shop">返回战斗 (B / Esc)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 结算 ================= -->
+      <section class="overlay center-overlay" id="screen-end" hidden>
+        <div class="panel-card" id="end-card">
+          <div class="p-tag" id="end-badge">SIGNAL LOST</div>
+          <h2 id="end-heading">你倒在了锈潮里</h2>
+          <div class="rank-row">
+            <div class="end-rank" id="end-rank">B</div>
+            <div class="rank-side">
+              <span id="end-subtitle">行动评级</span>
+              <strong id="end-record-note">—</strong>
+            </div>
+          </div>
+          <div class="end-grid" id="end-stats"></div>
+          <div class="mods-summary" id="end-mods"></div>
+          <div class="row-btns">
+            <button type="button" class="big-btn primary" id="btn-again">再次部署</button>
+            <button type="button" class="big-btn" id="btn-end-menu">返回主菜单</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 键位帮助 ================= -->
+      <section class="overlay center-overlay help-overlay" id="modal-help" hidden>
+        <div class="panel-card help-card">
+          <div class="p-tag holo">FIELD MANUAL</div>
+          <h2>作战手册与规则</h2>
+          <div class="help-cols">
+            <div>
+              <h4>键鼠操作</h4>
+              <ul class="help-list">
+                <li><kbd>W A S D</kbd> / 方向键：移动</li>
+                <li><kbd>鼠标移动</kbd>：瞄准 · <kbd>左键</kbd>按住连发</li>
+                <li><kbd>Ctrl</kbd>：推进冲刺（无敌帧并穿身）</li>
+                <li><kbd>Q</kbd>：电磁脉冲雷（清弹幕 + 眩晕 + 破盾）</li>
+                <li><kbd>E</kbd>：源核超载大招（击杀充能满 100% 释放）</li>
+                <li><kbd>B</kbd>：打开 / 关闭废料黑市（用废料购买强化）</li>
+                <li><kbd>R</kbd>：手动换弹（打空自动换弹）</li>
+                <li><kbd>P</kbd> / <kbd>Esc</kbd>：暂停或继续</li>
+                <li><kbd>1 / 2 / 3</kbd>：升级时快速选择模组</li>
+                <li><kbd>H</kbd>：打开 / 关闭本说明</li>
+              </ul>
+            </div>
+            <div>
+              <h4>行动规则</h4>
+              <p class="help-p"><b>超武进化</b>：当对应前置模组升至 Lv.3（步枪→多管分流、磁轨→穿甲、霰弹→高爆、电弧枪→特斯拉电弧），升级时必出金色<b>超武进化卡</b>，主武器获得质变形态！</p>
+              <p class="help-p"><b>波次事件与强敌</b>：第 2 波起每 45 秒触发猎犬狂潮、360° 合围、炮火覆盖、空投补给或精英悬赏。中后期出现正面护盾卫（绕后或脉冲雷破盾）、迫击重炮（红圈预警躲避）、自爆虫（引信闪烁，可引爆怪群连锁）。</p>
+              <p class="help-p"><b>无尽突围</b>：尽可能活得久。「牧羊人」机甲会定期空降，且每次登场后血量提升并逐步解锁螺旋弹幕、跃击震地等新招式。</p>
+              <p class="help-p"><b>撤离行动</b>：靠近地图上金色信标（跟随边缘箭头指引）停留约 3 秒完成夺取；集齐 3 枚源核碎片后，前往出现的绿色撤离光柱坚守 <b>8 秒</b>即可胜利通关！夺取信标会引来围攻，注意先清场。</p>
+              <p class="help-p"><b>触屏设备</b>：左下摇杆移动，自动瞄准并射击最近敌人，右下按钮触发冲刺、脉冲雷与超载；点击顶部「黑市」按钮可随时购买强化。</p>
+            </div>
+          </div>
+          <div class="row-btns">
+            <button type="button" class="big-btn primary" id="btn-close-help">明白，返回</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="assets.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
